@@ -1,0 +1,27 @@
+node_modules
+.next
+out
+build
+*.log
+.env
+.env*.local
+
+# Local SQLite DB + Prisma artifacts
+prisma/*.db
+prisma/*.db-journal
+prisma/dev.db*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Caches
+.cache
+.roblox-cache
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# Claude Code local state (launch.json stays tracked)
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+.claude/worktrees/

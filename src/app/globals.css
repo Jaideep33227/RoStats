@@ -1,0 +1,389 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ──────────────────────────────────────────────────────────
+   RoStats v2 — "Pulse" design language
+   Deep-slate surfaces, electric-violet primary, cyan data accent.
+   ────────────────────────────────────────────────────────── */
+
+@layer base {
+  :root,
+  .dark {
+    --background: 225 30% 5%; /* #090b11 */
+    --foreground: 220 25% 96%;
+    --card: 225 24% 8%; /* #10131b */
+    --card-foreground: 220 25% 96%;
+    --primary: 258 90% 66%; /* electric violet #8b5cf6 */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 225 18% 14%;
+    --secondary-foreground: 220 25% 96%;
+    --muted: 225 18% 12%;
+    --muted-foreground: 220 12% 62%;
+    --accent: 225 18% 15%;
+    --accent-foreground: 220 25% 96%;
+    --destructive: 350 89% 60%;
+    --destructive-foreground: 210 20% 98%;
+    --success: 160 84% 45%;
+    --warning: 38 95% 55%;
+    --border: 225 16% 14%; /* #1a1e29 */
+    --input: 225 16% 14%;
+    --ring: 258 90% 66%;
+    --radius: 0.75rem;
+
+    /* Trend + metric colors */
+    --color-up: 160 84% 45%;
+    --color-down: 350 89% 60%;
+    --color-earnings: 38 95% 55%;
+    --color-rank: 190 95% 55%;
+    --color-ccu: 258 90% 66%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply text-foreground antialiased font-body;
+    background-color: hsl(var(--background));
+    background-image:
+      radial-gradient(60rem 40rem at 85% -10%, hsl(258 90% 66% / 0.07), transparent 60%),
+      radial-gradient(50rem 30rem at -10% 0%, hsl(190 95% 55% / 0.05), transparent 55%);
+    background-attachment: fixed;
+    font-feature-settings: "rlig" 1, "calt" 1, "tnum" 1;
+    overflow-x: hidden;
+  }
+
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background: hsl(258 90% 66% / 0.35);
+  }
+}
+
+/* Fonts */
+@layer utilities {
+  .font-display {
+    font-family: var(--font-display), system-ui, sans-serif;
+  }
+  .font-body {
+    font-family: var(--font-body), system-ui, sans-serif;
+  }
+  .font-mono {
+    font-family: var(--font-mono), ui-monospace, monospace;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────
+   Panels — the core surface
+   ────────────────────────────────────────────────────────── */
+.panel {
+  background: linear-gradient(180deg, hsl(225 24% 9%), hsl(225 24% 7.5%));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.panel-hover {
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+.panel-hover:hover {
+  border-color: hsl(258 60% 40%);
+  box-shadow: 0 8px 30px -18px hsl(258 90% 66% / 0.45);
+}
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1.25rem;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.panel-title {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: hsl(220 15% 80%);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Stat tiles (hero KPI row) */
+.stat-tile {
+  background: linear-gradient(180deg, hsl(225 24% 9%), hsl(225 24% 7.5%));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+}
+.stat-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+}
+.stat-value {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: hsl(var(--foreground));
+}
+
+/* Gradient headline text */
+.grad-text {
+  background: linear-gradient(92deg, #a78bfa 0%, #8b5cf6 45%, #22d3ee 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Chips & badges */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 9999px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(225 18% 12%);
+  color: hsl(var(--muted-foreground));
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.2rem 0.6rem;
+}
+.chip-up {
+  border-color: hsl(160 84% 45% / 0.25);
+  background: hsl(160 84% 45% / 0.1);
+  color: hsl(160 84% 55%);
+}
+.chip-down {
+  border-color: hsl(350 89% 60% / 0.25);
+  background: hsl(350 89% 60% / 0.1);
+  color: hsl(350 89% 66%);
+}
+.rank-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 0.5rem;
+  background: hsl(225 18% 13%);
+  border: 1px solid hsl(var(--border));
+  color: hsl(var(--muted-foreground));
+  font-family: var(--font-mono), monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.rank-pill-top {
+  background: linear-gradient(135deg, hsl(258 90% 66% / 0.25), hsl(190 95% 55% / 0.15));
+  border-color: hsl(258 90% 66% / 0.4);
+  color: #c4b5fd;
+}
+
+/* ──────────────────────────────────────────────────────────
+   Legacy aliases (bento-*) — kept so untouched pages pick up
+   the new language without edits.
+   ────────────────────────────────────────────────────────── */
+.bento-card {
+  background: linear-gradient(180deg, hsl(225 24% 9%), hsl(225 24% 7.5%));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: border-color 0.15s ease;
+}
+.bento-card-hover:hover {
+  border-color: hsl(258 60% 40%);
+}
+.bento-header {
+  background: hsl(225 22% 10%);
+  border-bottom: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground));
+  font-weight: 700;
+}
+.bento-btn-primary {
+  background-color: hsl(var(--primary));
+  color: #fff;
+  border: 1px solid hsl(258 90% 72% / 0.35);
+  border-radius: 0.5rem;
+  font-weight: 700;
+  transition: all 0.15s ease;
+}
+.bento-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+.bento-btn-danger {
+  background-color: hsl(var(--destructive));
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.5rem;
+  font-weight: 700;
+  transition: all 0.15s ease;
+}
+.bento-btn-danger:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+.bento-btn-secondary {
+  background-color: hsl(var(--secondary));
+  color: #fff;
+  border: 1px solid hsl(225 16% 20%);
+  border-radius: 0.5rem;
+  font-weight: 700;
+  transition: all 0.15s ease;
+}
+.bento-btn-secondary:hover:not(:disabled) {
+  background-color: hsl(225 16% 18%);
+}
+.bento-input {
+  background-color: hsl(225 20% 9%);
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.5rem;
+  color: hsl(var(--foreground));
+  font-weight: 600;
+  transition: all 0.15s ease;
+}
+.bento-input:focus {
+  outline: none;
+  border-color: hsl(var(--primary));
+  box-shadow: 0 0 0 2px hsl(258 90% 66% / 0.18);
+}
+.bento-progress-track {
+  background-color: hsl(225 18% 12%);
+  border-radius: 9999px;
+  overflow: hidden;
+  height: 0.4rem;
+}
+.bento-progress-fill {
+  background: linear-gradient(90deg, #8b5cf6, #22d3ee);
+  border-radius: 9999px;
+  height: 100%;
+}
+.bento-badge {
+  background-color: hsl(225 18% 12%);
+  border: 1px solid hsl(var(--border));
+  color: hsl(var(--muted-foreground));
+  font-weight: 700;
+  font-size: 0.7rem;
+  border-radius: 9999px;
+  padding: 0.2rem 0.5rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.bento-table-row {
+  border-bottom: 1px solid hsl(var(--border));
+  transition: background-color 0.15s ease;
+}
+.bento-table-row:hover {
+  background-color: hsl(258 90% 66% / 0.05);
+}
+
+/* ──────────────────────────────────────────────────────────
+   Layout & utility elements
+   ────────────────────────────────────────────────────────── */
+.live-dot {
+  @apply relative inline-flex h-2.5 w-2.5;
+}
+.live-dot::before {
+  content: "";
+  @apply absolute inline-flex h-full w-full rounded-full opacity-75;
+  background: #22d3ee;
+  animation: live-ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+.live-dot::after {
+  content: "";
+  @apply relative inline-flex h-full w-full rounded-full;
+  background: #22d3ee;
+}
+@keyframes live-ping {
+  75%,
+  100% {
+    transform: scale(2.5);
+    opacity: 0;
+  }
+}
+
+/* Page fade-in — no fill-mode: content must stay visible even if the
+   animation never runs (backgrounded/headless tabs). */
+.page-enter {
+  animation: page-fade 0.35s ease;
+}
+@keyframes page-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Status colors */
+.up { color: hsl(160 84% 55%); }
+.down { color: hsl(350 89% 66%); }
+.neutral { color: hsl(220 12% 62%); }
+.earnings { color: hsl(38 95% 60%); }
+.rank { color: hsl(190 95% 60%); }
+.ccu { color: hsl(258 90% 72%); }
+
+/* Status badges */
+.status-badge-running {
+  background-color: hsl(160 84% 45% / 0.1);
+  border: 1px solid hsl(160 84% 45% / 0.25);
+  color: hsl(160 84% 55%);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.15rem 0.45rem;
+  border-radius: 9999px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.status-badge-offline {
+  background-color: hsl(220 12% 62% / 0.1);
+  border: 1px solid hsl(220 12% 62% / 0.25);
+  color: hsl(220 12% 62%);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.15rem 0.45rem;
+  border-radius: 9999px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Sidebar navigation */
+.nav-item {
+  @apply flex items-center gap-3 rounded-lg px-3 py-2 text-xs transition-all duration-150;
+  font-weight: 600;
+  border: 1px solid transparent;
+  color: hsl(var(--muted-foreground));
+}
+.nav-item.active {
+  background: linear-gradient(90deg, hsl(258 90% 66% / 0.14), hsl(190 95% 55% / 0.06));
+  border-color: hsl(258 90% 66% / 0.3);
+  color: #c4b5fd;
+}
+.nav-item:not(.active):hover {
+  background-color: hsl(220 25% 96% / 0.04);
+  color: hsl(var(--foreground));
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(225 16% 18%);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(225 16% 26%);
+}

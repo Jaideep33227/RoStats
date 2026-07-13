@@ -1,0 +1,452 @@
+// RoStats — local SQLite, single-user. Time-series first: snapshots append-only.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Games
+// ---------------------------------------------------------------------------
+model Game {
+  universeId  BigInt   @id
+  rootPlaceId BigInt?
+  name        String
+  description String?
+  creatorName String?
+  creatorId   BigInt?
+  creatorType String? // "User" | "Group"
+  genre       String?
+  created     DateTime?
+  updated     DateTime?
+  iconUrl     String?
+  thumbnailUrl String?
+  maxPlayers  Int?
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+  // v2 flags (populated when available from the API)
+  isVr         Boolean @default(false)
+  hasVoiceChat Boolean @default(false)
+  isPaidAccess Boolean @default(false)
+  price        Int?    // paid-access price in Robux
+  ageRating    String? // e.g. "All Ages"
+  devices      String? // JSON array ["Computer","Phone","Tablet","Console"]
+
+  snapshots      GameSnapshot[]
+  updateEvents   GameUpdateEvent[]
+  gamepasses     Gamepass[]
+  serverSnaps    ServerSnapshot[]
+  badges         Badge[]
+  metaSnapshots  GameMetaSnapshot[]
+
+  @@index([creatorId])
+  @@index([genre])
+}
+
+model GameSnapshot {
+  id          Int      @id @default(autoincrement())
+  gameId      BigInt
+  game        Game     @relation(fields: [gameId], references: [universeId], onDelete: Cascade)
+  takenAt     DateTime @default(now())
+  playing     Int      @default(0) // live CCU
+  visits      BigInt   @default(0)
+  favorites   Int      @default(0)
+  upVotes     Int      @default(0)
+  downVotes   Int      @default(0)
+  estEarnings Float    @default(0) // USD/day, estimate
+  estEarningsRobux Float @default(0) // R$/day, estimate (gross-ish)
+  sessionMinutes Float? // estimated avg session length (minutes)
+  rankOverall Int?
+  rankInGenre Int?
+
+  @@index([gameId, takenAt])
+  @@index([takenAt])
+}
+
+model GameUpdateEvent {
+  id         Int      @id @default(autoincrement())
+  gameId     BigInt
+  game       Game     @relation(fields: [gameId], references: [universeId], onDelete: Cascade)
+  detectedAt DateTime @default(now())
+  updatedTo  DateTime // the new `updated` timestamp from Roblox
+  note       String?
+
+  @@index([gameId, detectedAt])
+}
+
+model Gamepass {
+  id          BigInt   @id // gamepass id
+  gameId      BigInt
+  game        Game     @relation(fields: [gameId], references: [universeId], onDelete: Cascade)
+  name        String
+  price       Int? // robux
+  iconUrl     String?
+  lastSeenAt  DateTime @default(now())
+
+  @@index([gameId])
+}
+
+// ---------------------------------------------------------------------------
+// UGC / Catalog
+// ---------------------------------------------------------------------------
+model UgcItem {
+  assetId      BigInt   @id
+  name         String
+  itemType     String? // "Asset" | "Bundle"
+  assetType    String? // Shirt / Pants / Hat / Hair / Face / Accessory ...
+  category     String? // the catalog category we found it in
+  creatorName  String?
+  creatorId    BigInt?
+  creatorType  String?
+  price        Int?
+  isLimited    Boolean  @default(false)
+  iconUrl      String?
+  firstSeenAt  DateTime @default(now())
+  lastSeenAt   DateTime @default(now())
+  // v2: bundle breakdown + limited value fields
+  bundleItemIds String? // JSON array of asset ids inside this bundle
+  value         String? // Rolimons-style value label (est.)
+  demand        String? // "Terrible"|"Low"|"Normal"|"High"|"Amazing" (est.)
+  trend         String? // "Lowering"|"Stable"|"Raising" (est.)
+  projected     Boolean @default(false) // est.
+  rare          Boolean @default(false) // est.
+
+  snapshots UgcSnapshot[]
+
+  @@index([assetType])
+  @@index([creatorId])
+}
+
+model UgcSnapshot {
+  id                Int      @id @default(autoincrement())
+  itemId            BigInt
+  item              UgcItem  @relation(fields: [itemId], references: [assetId], onDelete: Cascade)
+  takenAt           DateTime @default(now())
+  price             Int?
+  favorites         Int?
+  lowestResalePrice Int?
+  rap               Int? // recent average price (limiteds)
+  numSellers        Int?
+  salesEstimate     Int?
+  // v2: limited value tracking (est.)
+  volume            Int?    // resale volume from price history
+  value             String? // computed value label (est.)
+  demand            String? // computed demand (est.)
+  trend             String? // computed trend (est.)
+
+  @@index([itemId, takenAt])
+  @@index([takenAt])
+}
+
+// ---------------------------------------------------------------------------
+// Users / Avatars (the sample)
+// ---------------------------------------------------------------------------
+model RobloxUser {
+  userId        BigInt   @id
+  username      String?
+  displayName   String?
+  headshotUrl   String?
+  fullBodyUrl   String?
+  firstSeenAt   DateTime @default(now())
+  lastSampledAt DateTime?
+  isSeed        Boolean  @default(false)
+
+  outfits OutfitSnapshot[]
+
+  @@index([lastSampledAt])
+}
+
+model OutfitSnapshot {
+  id           Int        @id @default(autoincrement())
+  userId       BigInt
+  user         RobloxUser @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  takenAt      DateTime   @default(now())
+  wornAssetIds String // JSON array of asset ids
+
+  @@index([userId, takenAt])
+  @@index([takenAt])
+}
+
+// Precomputed "worn together" counts, rebuilt periodically.
+model ItemCooccurrence {
+  itemAId BigInt
+  itemBId BigInt
+  count   Int    @default(0)
+
+  @@id([itemAId, itemBId])
+  @@index([itemAId])
+  @@index([itemBId])
+}
+
+// How many sampled avatars currently wear each asset (rebuilt with co-occ).
+model ItemPopularity {
+  assetId   BigInt   @id
+  wearCount Int      @default(0)
+  updatedAt DateTime @default(now())
+
+  @@index([wearCount])
+}
+
+// ---------------------------------------------------------------------------
+// Site-wide + local features
+// ---------------------------------------------------------------------------
+model GlobalSnapshot {
+  id       Int      @id @default(autoincrement())
+  takenAt  DateTime @default(now())
+  totalCCU BigInt   @default(0)
+  peakCCU  BigInt   @default(0)
+  trackedGames Int  @default(0)
+
+  @@index([takenAt])
+}
+
+model WatchItem {
+  id          Int      @id @default(autoincrement())
+  kind        String // "game" | "ugc"
+  refId       BigInt // universeId or assetId
+  label       String?
+  threshold   Float? // alert when metric crosses
+  metric      String? // "playing" | "price" | ...
+  createdAt   DateTime @default(now())
+  // v2: discord + alert extensions
+  alertType   String? // "threshold" | "anomaly" | "newEntry"
+  discordSent Boolean @default(false) // last alert was sent
+  lastAlertAt DateTime?
+
+  @@unique([kind, refId])
+}
+
+// Key/value for collector bookkeeping (last run times, seed status, etc.)
+model Meta {
+  key   String @id
+  value String
+}
+
+// ---------------------------------------------------------------------------
+// v2: Servers
+// ---------------------------------------------------------------------------
+model ServerSnapshot {
+  id           Int      @id @default(autoincrement())
+  gameId       BigInt
+  game         Game     @relation(fields: [gameId], references: [universeId], onDelete: Cascade)
+  takenAt      DateTime @default(now())
+  serverCount  Int      @default(0)
+  totalPlaying Int      @default(0)
+  avgFillRate  Float    @default(0) // 0–1
+  regions      String?  // JSON array, optional (often unavailable)
+
+  @@index([gameId, takenAt])
+  @@index([takenAt])
+}
+
+// ---------------------------------------------------------------------------
+// v2: Badges
+// ---------------------------------------------------------------------------
+model Badge {
+  id          BigInt   @id
+  gameId      BigInt
+  game        Game     @relation(fields: [gameId], references: [universeId], onDelete: Cascade)
+  name        String
+  description String?
+  iconUrl     String?
+  enabled     Boolean  @default(true)
+
+  snapshots BadgeSnapshot[]
+
+  @@index([gameId])
+}
+
+model BadgeSnapshot {
+  id                  Int      @id @default(autoincrement())
+  badgeId             BigInt
+  badge               Badge    @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+  takenAt             DateTime @default(now())
+  winRatePercentage   Float    @default(0)
+  awardedCount        BigInt   @default(0)
+  pastDayAwardedCount Int      @default(0)
+
+  @@index([badgeId, takenAt])
+}
+
+// ---------------------------------------------------------------------------
+// v2: Game meta change history (name/desc/art changes)
+// ---------------------------------------------------------------------------
+model GameMetaSnapshot {
+  id          Int      @id @default(autoincrement())
+  gameId      BigInt
+  game        Game     @relation(fields: [gameId], references: [universeId], onDelete: Cascade)
+  takenAt     DateTime @default(now())
+  name        String?
+  description String?
+  iconUrl     String?
+  changeType  String?  // "name" | "description" | "icon" | "multiple"
+
+  @@index([gameId, takenAt])
+}
+
+// ---------------------------------------------------------------------------
+// v2: Collections, Notes, Tags
+// ---------------------------------------------------------------------------
+model Collection {
+  id        Int              @id @default(autoincrement())
+  name      String
+  kind      String           // "games" | "items" | "looks"
+  createdAt DateTime         @default(now())
+  items     CollectionItem[]
+}
+
+model CollectionItem {
+  id           Int        @id @default(autoincrement())
+  collectionId Int
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  refType      String     // "game" | "ugc" | "user"
+  refId        BigInt
+
+  @@unique([collectionId, refType, refId])
+}
+
+model Note {
+  id        Int      @id @default(autoincrement())
+  refType   String   // "game" | "ugc" | "user" | "creator"
+  refId     BigInt
+  text      String
+  updatedAt DateTime @default(now())
+
+  @@unique([refType, refId])
+}
+
+model Tag {
+  id      Int    @id @default(autoincrement())
+  refType String
+  refId   BigInt
+  label   String
+  color   String @default("#6366f1")
+
+  @@index([refType, refId])
+}
+
+// ---------------------------------------------------------------------------
+// v2: Search history + predictions
+// ---------------------------------------------------------------------------
+model SearchEvent {
+  id      Int      @id @default(autoincrement())
+  query   String
+  takenAt DateTime @default(now())
+
+  @@index([takenAt])
+}
+
+model Prediction {
+  id         Int       @id @default(autoincrement())
+  gameId     BigInt
+  direction  String    // "up" | "down"
+  ccuAtGuess Int       @default(0)
+  ccuAtResolve Int?
+  guessedAt  DateTime  @default(now())
+  resolvedAt DateTime?
+  correct    Boolean?
+
+  @@index([gameId])
+  @@index([guessedAt])
+}
+
+// ---------------------------------------------------------------------------
+// v2: Discord webhook config
+// ---------------------------------------------------------------------------
+model DiscordWebhook {
+  id        Int      @id @default(autoincrement())
+  url       String
+  label     String?
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// v2: Dashboard layout (user-customizable widgets)
+// ---------------------------------------------------------------------------
+model DashboardWidget {
+  id       Int    @id @default(autoincrement())
+  kind     String // "topGames" | "trending" | "watchlist" | "ugcTrending" | "globalCcu" | etc.
+  position Int    @default(0) // ordering
+  config   String @default("{}") // JSON config
+}
+
+// ---------------------------------------------------------------------------
+// v5: Materialized "latest" rows — one per game/item, rebuilt each pass so the
+// website reads a tiny table instead of distinct-scanning all snapshots.
+// ---------------------------------------------------------------------------
+model GameLatest {
+  universeId    BigInt   @id
+  name          String
+  creatorName   String?
+  creatorId     BigInt?
+  creatorType   String?
+  genre         String?
+  iconUrl       String?
+  thumbnailUrl  String?
+  playing       Int      @default(0)
+  visits        BigInt   @default(0)
+  favorites     Int      @default(0)
+  upVotes       Int      @default(0)
+  downVotes     Int      @default(0)
+  estEarnings   Float    @default(0)
+  estEarningsRobux Float @default(0)
+  sessionMinutes Float?
+  rankOverall   Int?
+  change24hPct  Float?
+  rankChange24h Int?
+  isNew         Boolean  @default(false)
+  hype          Int      @default(0)
+  takenAt       DateTime @default(now())
+
+  @@index([playing])
+  @@index([estEarnings])
+  @@index([sessionMinutes])
+  @@index([change24hPct])
+  @@index([rankOverall])
+}
+
+model UgcLatest {
+  assetId           BigInt   @id
+  name              String
+  assetType         String?
+  category          String?
+  creatorName       String?
+  creatorId         BigInt?
+  price             Int?
+  isLimited         Boolean  @default(false)
+  iconUrl           String?
+  favorites         Int?
+  rap               Int?
+  lowestResalePrice Int?
+  numSellers        Int?
+  salesEstimate     Int?
+  favChange24h      Int?
+  priceChange24h    Float?
+  value             String?
+  demand            String?
+  trend             String?
+  projected         Boolean  @default(false)
+  rare              Boolean  @default(false)
+  takenAt           DateTime @default(now())
+
+  @@index([favorites])
+  @@index([isLimited])
+}
+
+// ---------------------------------------------------------------------------
+// v4: Saved filter/sort presets for tables ("saved views")
+// ---------------------------------------------------------------------------
+model FilterPreset {
+  id        Int      @id @default(autoincrement())
+  name      String
+  route     String // which table/page it belongs to, e.g. "games" | "ugc"
+  query     String   @default("{}") // JSON of filters + sort
+  createdAt DateTime @default(now())
+
+  @@index([route])
+}
